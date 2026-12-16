@@ -62,3 +62,4 @@ output/*
 # Working copies of user images/audio that generate.ts stages into public/ so Remotion's
 # staticFile() can serve them — derived data, regenerated on every run, not source.
 public/reels/
+opencode.json
