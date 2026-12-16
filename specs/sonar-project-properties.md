@@ -1,4 +1,5 @@
 ---
+
 title: sonar-project.properties para análisis SonarQube local
 status: in-progress
 created: 2026-10-06

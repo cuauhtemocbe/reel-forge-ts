@@ -7,6 +7,7 @@
 ## Components
 
 ### 1. `.github/dependabot.yml`
+
 - **Purpose**: Recrear el archivo con el contenido exacto mergeado en PR #4.
 - **Files**: `.github/dependabot.yml`
 - **Effort**: XS
@@ -14,19 +15,23 @@
 ## Dependencies
 
 ### Build Order
+
 1. Crear el archivo (único componente, sin dependencias).
 
 ### External Dependencies
+
 Ninguna.
 
 ## Risks & Assumptions
 
 ### Risks
+
 - **Riesgo bajo**: que el contenido citado en el issue #46 no sea byte-idéntico al de
   PR #4. Mitigación: el contenido fue provisto explícitamente por el usuario como "el
   contenido original de PR #4" en la tarea — se usa tal cual, sin reinterpretar.
 
 ### Assumptions
+
 - Las vulnerability alerts del repo (separadas de `dependabot.yml`) siguen habilitadas y
   no requieren acción — confirmado en el contexto de la tarea.
 
@@ -43,6 +48,7 @@ Ninguna.
 justifique separar capas para un archivo de config aislado.
 
 ### Slice 1: restaurar dependabot.yml
+
 - [ ] **Task 1**: Agregar `.github/dependabot.yml`
   - **Acceptance**: archivo presente con exactamente el contenido especificado
     (ecosystem `npm`, directory `/`, schedule `weekly`, grouping `minor-and-patch`).
@@ -60,7 +66,7 @@ justifique separar capas para un archivo de config aislado.
 
 **Total Estimated Time**: <10 min.
 
-| Phase | Effort |
-|-------|--------|
-| Restauración del archivo | XS |
-| PR | XS |
+| Phase                    | Effort |
+| ------------------------ | ------ |
+| Restauración del archivo | XS     |
+| PR                       | XS     |

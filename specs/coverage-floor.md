@@ -1,4 +1,5 @@
 ---
+
 title: Coverage floor enforced en pnpm test:coverage
 status: completed
 created: 2026-08-08
@@ -28,12 +29,12 @@ documentado en `CLAUDE.md`, no es un bug: las integraciones con ElevenLabs (`tts
 CLI headless de `claude` (`editPlan.ts`) no se mockean ni testean automáticamente por tener
 costo por llamada real. Estado actual medido con `pnpm test:coverage`:
 
-| Archivo | % Stmts | Notas |
-|---|---|---|
-| `schema.ts` | ~100% (no aparece en la tabla — `skipFull` del reporter `text` omite archivos al 100%) | Zod schemas puros, cubiertos por `src/test/schema.test.ts` |
-| `tts.ts` | 68.18% | Mezcla `convertWithTimestamps` (I/O, no testeado) con `alignmentToWords` (pura, testeada) |
-| `editPlan.ts` | 33.33% | Mezcla `execFile("claude", ...)` (I/O) con `extractJson`/`resolveEditPlanOverride` (puras, testeadas) |
-| `generate.ts` | 4.93% | Orquestación + I/O, prácticamente sin testear por diseño |
+| Archivo       | % Stmts                                                                                | Notas                                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `schema.ts`   | ~100% (no aparece en la tabla — `skipFull` del reporter `text` omite archivos al 100%) | Zod schemas puros, cubiertos por `src/test/schema.test.ts`                                            |
+| `tts.ts`      | 68.18%                                                                                 | Mezcla `convertWithTimestamps` (I/O, no testeado) con `alignmentToWords` (pura, testeada)             |
+| `editPlan.ts` | 33.33%                                                                                 | Mezcla `execFile("claude", ...)` (I/O) con `extractJson`/`resolveEditPlanOverride` (puras, testeadas) |
+| `generate.ts` | 4.93%                                                                                  | Orquestación + I/O, prácticamente sin testear por diseño                                              |
 
 Un threshold global único sobre todo `src/pipeline/**` rompería inmediatamente en
 `generate.ts`/`editPlan.ts` por sus ramas de I/O deliberadamente no testeadas —

@@ -1,4 +1,5 @@
 ---
+
 title: Restaurar config de Dependabot perdida tras el merge de PR #4
 status: draft
 created: 2026-09-14

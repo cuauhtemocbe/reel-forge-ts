@@ -7,6 +7,7 @@
 ## Components
 
 ### 1. `vitest.config.ts` — coverage.thresholds
+
 - **Purpose**: Agregar threshold por-glob sobre `src/pipeline/schema.ts` (100% en las 4
   métricas) + comentario inline documentando por qué solo ese archivo tiene threshold.
 - **Files**: `vitest.config.ts`
@@ -15,20 +16,24 @@
 ## Dependencies
 
 ### Build Order
+
 1. Editar `vitest.config.ts` (único componente, sin dependencias).
 
 ### External Dependencies
+
 Ninguna — usa `@vitest/coverage-v8@4.1.10` ya instalado.
 
 ## Risks & Assumptions
 
 ### Risks
+
 - **Riesgo bajo**: el threshold por-glob de Vitest podría no matchear el path si el glob
   no está bien formado (paths relativos vs. absolutos). Mitigación: verificar con una
   corrida real y con un commit descartable que rompe cobertura, tal como pide el DoD del
   issue.
 
 ### Assumptions
+
 - `schema.ts` se mantiene efectivamente al 100% hoy (confirmado: no aparece en la tabla
   del reporter `text` porque `skipFull` omite archivos completos — el 100% surge del
   cálculo agregado de "All files": 60/167 stmts entre `editPlan.ts`+`generate.ts`+`tts.ts`
@@ -66,7 +71,7 @@ Ninguna — usa `@vitest/coverage-v8@4.1.10` ya instalado.
 
 **Total Estimated Time**: <30 min de cambio + verificación manual.
 
-| Phase | Effort |
-|-------|--------|
-| Foundation (único cambio) | XS |
-| Verificación manual (DoD) | XS |
+| Phase                     | Effort |
+| ------------------------- | ------ |
+| Foundation (único cambio) | XS     |
+| Verificación manual (DoD) | XS     |

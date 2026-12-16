@@ -1,4 +1,5 @@
 ---
+
 title: Regeneración selectiva del pipeline (--mode audio/video)
 status: completed
 created: 2026-08-04
