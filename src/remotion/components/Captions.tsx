@@ -5,6 +5,8 @@ import { fontFamily } from "../font.ts";
 
 interface CaptionsProps {
   words: WordTimestamp[];
+  /** Distancia en px desde el borde inferior hasta el "pill" de captions. */
+  bottomOffset?: number;
 }
 
 /** Palabras de frases clave de venta (nombre, ubicación, argumentos de seguridad) que se
@@ -31,7 +33,7 @@ function isAccentWord(text: string): boolean {
 /** Captions animados estilo karaoke: agrupa el guion en páginas por oración completa (ver
  * paginateBySentence.ts), las muestra sobre un "pill" semitransparente (sin contorno de
  * texto) y resalta en dorado la palabra que se está narrando en cada frame. */
-export const Captions: React.FC<CaptionsProps> = ({ words }) => {
+export const Captions: React.FC<CaptionsProps> = ({ words, bottomOffset = 180 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const currentMs = (frame / fps) * 1000;
@@ -44,7 +46,9 @@ export const Captions: React.FC<CaptionsProps> = ({ words }) => {
   if (!currentPage) return null;
 
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: 180 }}>
+    <AbsoluteFill
+      style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: bottomOffset }}
+    >
       <div
         style={{
           display: "flex",

@@ -111,14 +111,31 @@ export const OutroSchema = OutroConfigSchema.omit({ logo: true }).extend({
 });
 export type Outro = z.infer<typeof OutroSchema>;
 
-/** Input props que recibe la composition de Remotion. */
-export const ReelPropsSchema = z.object({
-  scenes: z.array(ResolvedSceneSchema).min(1),
-  audioSrc: z.string(),
-  words: z.array(WordTimestampSchema),
-  fps: z.number().int().positive(),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-  outro: OutroSchema.optional(),
+/** Video de fondo (`video.mp4` en la carpeta de input): reemplaza a las escenas de imagen
+ * con Ken Burns. Se reproduce mudo — el audio del reel es siempre la voz de TTS. La
+ * composition calcula `playbackRate` (ver videoFit.ts) para que el video termine junto con
+ * la narración; el pipeline solo pasa la ruta. */
+export const BackgroundVideoSchema = z.object({
+  src: z.string().min(1),
+  playbackRate: z.number().positive().optional(),
 });
+export type BackgroundVideo = z.infer<typeof BackgroundVideoSchema>;
+
+/** Input props que recibe la composition de Remotion. Necesita escenas de imagen o un
+ * video de fondo (uno de los dos). */
+export const ReelPropsSchema = z
+  .object({
+    scenes: z.array(ResolvedSceneSchema),
+    audioSrc: z.string(),
+    words: z.array(WordTimestampSchema),
+    fps: z.number().int().positive(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    outro: OutroSchema.optional(),
+    backgroundVideo: BackgroundVideoSchema.optional(),
+  })
+  .refine((props) => props.scenes.length > 0 || props.backgroundVideo !== undefined, {
+    message: "Se necesita al menos una escena o un video de fondo.",
+    path: ["scenes"],
+  });
 export type ReelProps = z.infer<typeof ReelPropsSchema>;

@@ -12,6 +12,7 @@ import {
 } from "./constants.ts";
 import { generateEditPlan, resolveEditPlanOverride } from "./editPlan.ts";
 import {
+  type BackgroundVideo,
   type EditPlan,
   EditPlanOverrideSchema,
   type GenerateMode,
@@ -24,6 +25,7 @@ import {
 import { generateSpeech, loadCachedTts, saveTtsCache } from "./tts.ts";
 
 const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm"];
 const projectRoot = path.resolve(import.meta.dirname, "..", "..");
 
 const naturalSort = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
@@ -51,6 +53,14 @@ export function normalizeScriptText(text: string): string {
     .replace(/([.,;:!?])(?=[^\s.,;:!?])/gu, "$1 ")
     .replace(/[ \t]+/g, " ")
     .trim();
+}
+
+/** Busca `video.mp4|mov|webm` en la carpeta de input — si existe, el reel usa ese video de
+ * fondo (mudo) en vez de escenas de imagen + plan de edición. */
+function findBackgroundVideoFile(inputDir: string): string | undefined {
+  return VIDEO_EXTENSIONS.map((ext) => `video${ext}`).find((name) =>
+    existsSync(path.join(inputDir, name)),
+  );
 }
 
 async function listImageFiles(imagesDir: string): Promise<string[]> {
@@ -116,73 +126,91 @@ export async function generateReel(inputDir: string, mode: GenerateMode = "all")
     return tts.audioPath;
   }
 
-  if (!existsSync(imagesDir)) {
-    throw new Error(`No se encontró ${imagesDir}. Cada input necesita una carpeta images/.`);
-  }
-
-  const imageFiles = await listImageFiles(imagesDir);
-  if (imageFiles.length === 0) {
-    throw new Error(`${imagesDir} no tiene imágenes (.jpg/.jpeg/.png/.webp).`);
-  }
-
-  // Remotion solo puede servir assets que viven dentro de public/ (ver staticFile()) —
-  // copiamos la copia de trabajo ahí. Acotado a images/ para no tocar audio.mp3/tts.json.
-  const publicImagesDir = path.join(publicReelDir, "images");
-  await rm(publicImagesDir, { recursive: true, force: true });
-  await mkdir(publicImagesDir, { recursive: true });
-  await Promise.all(
-    imageFiles.map((file) => cp(path.join(imagesDir, file), path.join(publicImagesDir, file))),
-  );
-
   let outro: Outro | undefined;
-  if (existsSync(outroConfigPath)) {
-    const outroConfig = OutroConfigSchema.parse(
-      JSON.parse(await readFile(outroConfigPath, "utf-8")),
+  let editPlan: EditPlan = { scenes: [] };
+  let backgroundVideo: BackgroundVideo | undefined;
+
+  const backgroundVideoFile = findBackgroundVideoFile(absoluteInputDir);
+  if (backgroundVideoFile) {
+    // Video de fondo: se copia a public/ (Remotion solo sirve desde ahí) y no hace falta
+    // images/, outro ni plan de edición — el video ya trae su propio montaje.
+    const videoFileName = `video${path.extname(backgroundVideoFile)}`;
+    await cp(
+      path.join(absoluteInputDir, backgroundVideoFile),
+      path.join(publicReelDir, videoFileName),
     );
-    const outroLogoSourcePath = path.join(absoluteInputDir, outroConfig.logo);
-    if (!existsSync(outroLogoSourcePath)) {
-      throw new Error(
-        `${outroConfigPath} referencia un logo que no existe: ${outroLogoSourcePath}`,
-      );
+    backgroundVideo = { src: publicAssetPath(`reels/${reelName}/${videoFileName}`) };
+    console.log(`🎞️  Video de fondo: ${backgroundVideoFile} (mudo; el audio es la voz TTS)`);
+    if (existsSync(outroConfigPath) || existsSync(editPlanOverridePath)) {
+      console.log("ℹ️  outro.json / editPlan.json se ignoran cuando hay video de fondo.");
     }
-
-    const logoFileName = `logo${path.extname(outroConfig.logo)}`;
-    await cp(outroLogoSourcePath, path.join(publicReelDir, logoFileName));
-
-    const { logo: _logo, ...outroRest } = outroConfig;
-    outro = {
-      ...outroRest,
-      logoSrc: publicAssetPath(`reels/${reelName}/${logoFileName}`),
-    };
-    console.log(`✅ Tarjeta final: ${outro.bullets.length} bullets + logo`);
-  }
-
-  let editPlan: EditPlan;
-  if (existsSync(editPlanOverridePath)) {
-    console.log("🎬 Usando editPlan.json (transición/Ken Burns fijados a mano)...");
-    const overrideRaw = JSON.parse(await readFile(editPlanOverridePath, "utf-8"));
-    const override = EditPlanOverrideSchema.parse(overrideRaw);
-
-    // El override puede seleccionar un subconjunto curado de images/ (no necesita usarlas
-    // todas) — solo es un error si referencia un archivo que ni siquiera existe ahí.
-    const overrideFiles = override.scenes.map((scene) => scene.imageFile);
-    const extra = overrideFiles.filter((file) => !imageFiles.includes(file));
-    if (extra.length > 0) {
-      throw new Error(
-        `${editPlanOverridePath} referencia imágenes que no están en ${imagesDir}: [${extra.join(", ")}].`,
-      );
-    }
-
-    editPlan = resolveEditPlanOverride(override, tts.durationInSeconds);
   } else {
-    console.log("🎬 Generando plan de edición (Claude Code CLI)...");
-    editPlan = await generateEditPlan({
-      scriptText,
-      imageFiles,
-      audioDurationInSeconds: tts.durationInSeconds,
-    });
+    if (!existsSync(imagesDir)) {
+      throw new Error(`No se encontró ${imagesDir}. Cada input necesita una carpeta images/.`);
+    }
+
+    const imageFiles = await listImageFiles(imagesDir);
+    if (imageFiles.length === 0) {
+      throw new Error(`${imagesDir} no tiene imágenes (.jpg/.jpeg/.png/.webp).`);
+    }
+
+    // Remotion solo puede servir assets que viven dentro de public/ (ver staticFile()) —
+    // copiamos la copia de trabajo ahí. Acotado a images/ para no tocar audio.mp3/tts.json.
+    const publicImagesDir = path.join(publicReelDir, "images");
+    await rm(publicImagesDir, { recursive: true, force: true });
+    await mkdir(publicImagesDir, { recursive: true });
+    await Promise.all(
+      imageFiles.map((file) => cp(path.join(imagesDir, file), path.join(publicImagesDir, file))),
+    );
+
+    if (existsSync(outroConfigPath)) {
+      const outroConfig = OutroConfigSchema.parse(
+        JSON.parse(await readFile(outroConfigPath, "utf-8")),
+      );
+      const outroLogoSourcePath = path.join(absoluteInputDir, outroConfig.logo);
+      if (!existsSync(outroLogoSourcePath)) {
+        throw new Error(
+          `${outroConfigPath} referencia un logo que no existe: ${outroLogoSourcePath}`,
+        );
+      }
+
+      const logoFileName = `logo${path.extname(outroConfig.logo)}`;
+      await cp(outroLogoSourcePath, path.join(publicReelDir, logoFileName));
+
+      const { logo: _logo, ...outroRest } = outroConfig;
+      outro = {
+        ...outroRest,
+        logoSrc: publicAssetPath(`reels/${reelName}/${logoFileName}`),
+      };
+      console.log(`✅ Tarjeta final: ${outro.bullets.length} bullets + logo`);
+    }
+
+    if (existsSync(editPlanOverridePath)) {
+      console.log("🎬 Usando editPlan.json (transición/Ken Burns fijados a mano)...");
+      const overrideRaw = JSON.parse(await readFile(editPlanOverridePath, "utf-8"));
+      const override = EditPlanOverrideSchema.parse(overrideRaw);
+
+      // El override puede seleccionar un subconjunto curado de images/ (no necesita usarlas
+      // todas) — solo es un error si referencia un archivo que ni siquiera existe ahí.
+      const overrideFiles = override.scenes.map((scene) => scene.imageFile);
+      const extra = overrideFiles.filter((file) => !imageFiles.includes(file));
+      if (extra.length > 0) {
+        throw new Error(
+          `${editPlanOverridePath} referencia imágenes que no están en ${imagesDir}: [${extra.join(", ")}].`,
+        );
+      }
+
+      editPlan = resolveEditPlanOverride(override, tts.durationInSeconds);
+    } else {
+      console.log("🎬 Generando plan de edición (Claude Code CLI)...");
+      editPlan = await generateEditPlan({
+        scriptText,
+        imageFiles,
+        audioDurationInSeconds: tts.durationInSeconds,
+      });
+    }
+    console.log(`✅ Plan de edición: ${editPlan.scenes.length} escenas`);
   }
-  console.log(`✅ Plan de edición: ${editPlan.scenes.length} escenas`);
 
   const reelProps: ReelProps = ReelPropsSchema.parse({
     scenes: editPlan.scenes.map((scene) => ({
@@ -195,6 +223,7 @@ export async function generateReel(inputDir: string, mode: GenerateMode = "all")
     width: DEFAULT_WIDTH,
     height: DEFAULT_HEIGHT,
     outro,
+    backgroundVideo,
   });
 
   const outputDir = path.join(projectRoot, "output");

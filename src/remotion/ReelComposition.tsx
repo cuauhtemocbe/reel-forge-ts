@@ -4,7 +4,7 @@ import { fade } from "@remotion/transitions/fade";
 import { none } from "@remotion/transitions/none";
 import { slide } from "@remotion/transitions/slide";
 import { wipe } from "@remotion/transitions/wipe";
-import { AbsoluteFill, Audio } from "remotion";
+import { AbsoluteFill, Audio, OffthreadVideo } from "remotion";
 import type { ReelProps, TransitionType } from "../pipeline/schema.ts";
 import { Captions } from "./components/Captions.tsx";
 import { EndCard } from "./components/EndCard.tsx";
@@ -14,6 +14,10 @@ import { Watermark } from "./components/Watermark.tsx";
 /** Cuántos frames dura el cruce entre dos escenas — se "come" ese tiempo de ambas
  * escenas adyacentes (comportamiento estándar de TransitionSeries de Remotion). */
 export const TRANSITION_DURATION_IN_FRAMES = 15;
+
+/** Con video de fondo, los captions se centran en la franja donde los videos con subtítulos
+ * incrustados (ya borrados) tenían su texto, para que el "pill" cubra cualquier resto. */
+const VIDEO_CAPTIONS_BOTTOM_OFFSET = 800;
 
 // Cada presentation (fade/slide/wipe/none) tiene sus propios PresentationProps —
 // el cast a Record<string, unknown> las homogeneiza para poder devolver cualquiera
@@ -41,7 +45,29 @@ function presentationFor(transition: TransitionType): AnyTransitionPresentation 
   }
 }
 
-export const ReelComposition: React.FC<ReelProps> = ({ scenes, audioSrc, words, fps, outro }) => {
+export const ReelComposition: React.FC<ReelProps> = ({
+  scenes,
+  audioSrc,
+  words,
+  fps,
+  outro,
+  backgroundVideo,
+}) => {
+  if (backgroundVideo) {
+    return (
+      <AbsoluteFill style={{ backgroundColor: "black" }}>
+        <OffthreadVideo
+          src={backgroundVideo.src}
+          muted
+          playbackRate={backgroundVideo.playbackRate ?? 1}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+        {audioSrc ? <Audio src={audioSrc} /> : null}
+        <Captions words={words} bottomOffset={VIDEO_CAPTIONS_BOTTOM_OFFSET} />
+      </AbsoluteFill>
+    );
+  }
+
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
       <TransitionSeries>

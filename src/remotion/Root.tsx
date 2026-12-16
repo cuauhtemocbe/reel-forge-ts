@@ -1,3 +1,4 @@
+import { getVideoMetadata } from "@remotion/media-utils";
 import { Composition } from "remotion";
 import {
   DEFAULT_FPS,
@@ -7,6 +8,7 @@ import {
 } from "../pipeline/constants.ts";
 import type { ReelProps } from "../pipeline/schema.ts";
 import { ReelComposition, TRANSITION_DURATION_IN_FRAMES } from "./ReelComposition.tsx";
+import { fitPlaybackRate } from "./videoFit.ts";
 
 // Sin escenas por defecto: la composition solo se usa con props reales, generadas por
 // el pipeline (ver src/pipeline/generate.ts) y pasadas vía --props al renderizar. No le
@@ -43,12 +45,22 @@ export const RemotionRoot: React.FC = () => {
       width={DEFAULT_WIDTH}
       height={DEFAULT_HEIGHT}
       durationInFrames={1}
-      calculateMetadata={({ props }) => ({
-        durationInFrames: totalDurationInFrames(props),
-        fps: props.fps,
-        width: props.width,
-        height: props.height,
-      })}
+      calculateMetadata={async ({ props }) => {
+        const common = { fps: props.fps, width: props.width, height: props.height };
+        if (!props.backgroundVideo) {
+          return { ...common, durationInFrames: totalDurationInFrames(props) };
+        }
+
+        // Con video de fondo la duración sale del video, reescalada a la narración.
+        const { durationInSeconds } = await getVideoMetadata(props.backgroundVideo.src);
+        const audioSeconds = props.words.at(-1)?.end ?? durationInSeconds;
+        const playbackRate = fitPlaybackRate(durationInSeconds, audioSeconds);
+        return {
+          ...common,
+          durationInFrames: Math.max(1, Math.round((durationInSeconds / playbackRate) * props.fps)),
+          props: { ...props, backgroundVideo: { ...props.backgroundVideo, playbackRate } },
+        };
+      }}
     />
   );
 };

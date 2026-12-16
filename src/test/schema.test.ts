@@ -151,3 +151,27 @@ describe("ReelPropsSchema", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("ReelPropsSchema con video de fondo", () => {
+  const base = {
+    audioSrc: "/public/reels/demo/audio.mp3",
+    words: [{ word: "hola", start: 0, end: 0.4 }],
+    fps: 30,
+    width: 1080,
+    height: 1920,
+  };
+
+  it("acepta un video de fondo en lugar de escenas de imagen", () => {
+    const result = ReelPropsSchema.safeParse({
+      ...base,
+      scenes: [],
+      backgroundVideo: { src: "/public/reels/demo/video.mp4" },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rechaza props sin escenas y sin video de fondo", () => {
+    const result = ReelPropsSchema.safeParse({ ...base, scenes: [] });
+    expect(result.success).toBe(false);
+  });
+});
